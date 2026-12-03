@@ -16,6 +16,22 @@ fn test_ssd1680_gdem0213b74_panel_dimensions() {
     assert_eq!(GxEPD2_213_B74::HEIGHT, 250);
 }
 
+#[test]
+fn test_ssd1680_gdey0213b74_panel_matches_gdem_geometry_and_gray4() {
+    assert_eq!(GDEY0213B74::WIDTH, GDEM0213B74::WIDTH);
+    assert_eq!(GDEY0213B74::HEIGHT, GDEM0213B74::HEIGHT);
+    assert_eq!(GxEPD2_213_GDEY0213B74::WIDTH, 122);
+    assert_eq!(GxEPD2_213_GDEY0213B74::HEIGHT, 250);
+    let gdey = GDEY0213B74::GRAY4.unwrap();
+    let gdem = GDEM0213B74::GRAY4.unwrap();
+    assert_eq!(gdey.lut, gdem.lut);
+    assert_eq!(gdey.vcom, gdem.vcom);
+    assert_eq!(gdey.gate_voltage, gdem.gate_voltage);
+    assert_eq!(gdey.source_voltage, gdem.source_voltage);
+    assert_eq!(gdey.border_waveform, gdem.border_waveform);
+    assert_eq!(gdey.lut_end_option, gdem.lut_end_option);
+}
+
 #[maybe_async_cfg::maybe(
     sync(feature = "blocking", keep_self),
     async(not(feature = "blocking"), keep_self)

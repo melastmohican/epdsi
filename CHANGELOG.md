@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `GDEY0213B74` panel (2.13" 122 x 250 Monochrome, Good Display, `GxEPD2_213_GDEY0213B74` alias), on `Ssd1680Controller`. Good Display's specification for both this panel and the `GDEM0213B74` names SSD1680Z8, and the two vendor demos send the same init, so no new controller variant is needed. Bench verified on 2 Dec 2026 on a Pico 2 (async): mono Full and Partial, and `GRAY4` (four tones), on one unit with flex `FPC-A002 20.04.08`, sticker `0213BN-B74-C2`. Under Zephyr's `ssd16xx` driver this glass has no RAM offset, unlike the `FPC-7528B` `GDEM0213B74`, which sits 8 pixels over; `epdsi` renders both cleanly. Measured refresh times (full frame, `refresh()` only): `Full` 2195 ms, `FastFull` 1475 ms (faster than `Full` here, unlike the `GDEY0266T90H`) and `Partial` 764 ms; ghosting across modes was not assessed, and Good Display's quoted 0.3 s partial was not reproduced.
+
+### Changed
+
+- `GDEM0213B74` docs: the IC is SSD1680Z8 per Good Display's specification, and the `FPC-7528B` unit's 8-pixel RAM offset under Zephyr and Adafruit is recorded. No behaviour change.
+
 ## [0.10.3] - 2026-11-10
 
 ### Added

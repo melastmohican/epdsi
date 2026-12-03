@@ -2,11 +2,15 @@
 //!
 //! ### Hardware Notes:
 //! - **Adafruit Hardware**: Adafruit Product ID 6383 (Adafruit ThinkInk 2.13" Monochrome display breakout)
-//! - **Controller IC**: SSD1680Z
+//! - **Controller IC**: SSD1680Z8 per Good Display's GDEM0213B74 specification (2021-01-18);
+//!   the product page (`/product/375`) says "SSD1680". The register sequence is the same as the
+//!   [`GDEY0213B74`](crate::panels::GDEY0213B74)'s.
 //! - **Part number**: Adafruit's own header for this breakout is
 //!   `ThinkInk_213_Mono_GDEY0213B74`, so Adafruit labels the glass `GDEY0213B74`, not
-//!   `GDEM0213B74`. Both are SSD1680 at 122 x 250, but this crate has not confirmed they are the
-//!   same glass.
+//!   `GDEM0213B74`. Bench note (2 Dec 2026): the unit on flex `FPC-7528B` sits 8 pixels over
+//!   in controller RAM under Zephyr's `ssd16xx` driver and under Adafruit's `_colstart = 8`,
+//!   while a `GDEY0213B74` on flex `FPC-A002` does not. `epdsi` counts RAM X up from byte 0 and
+//!   renders both cleanly, so neither panel needs an offset here.
 //! - **Native Resolution**: 122 x 250 pixels (visible)
 //! - **RAM Alignment**: 128 pixels (16 bytes per row) in SSD1680 RAM layout — handled automatically by
 //!   the controller's byte-boundary window/cursor addressing, no special panel-side padding needed.
@@ -35,7 +39,7 @@ use crate::traits::{ColorMode, EpdPanel, Gray4Registers};
 /// `ti_213mfgn_gray4_lut_code`. Byte-identical to [`GDEY0266T90`](crate::panels::GDEY0266T90)'s
 /// `GRAY4_LUT`, confirmed by direct comparison against Adafruit's source rather than assumed from
 /// the shared reference family.
-const GRAY4_LUT: [u8; 233] = [
+pub(crate) const GRAY4_LUT: [u8; 233] = [
     0x00, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x60, 0x10, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x28, 0x60, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x2A, 0x60, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -53,7 +57,7 @@ const GRAY4_LUT: [u8; 233] = [
     0x24, 0x22, 0x22, 0x22, 0x23, 0x32, 0x00, 0x00, 0x00,
 ];
 
-/// Physical panel driver specification for Adafruit 6383 2.13" Monochrome ePaper (SSD1680Z, GDEM0213B74).
+/// Physical panel driver specification for Adafruit 6383 2.13" Monochrome ePaper (SSD1680Z8, GDEM0213B74).
 #[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct GDEM0213B74;
