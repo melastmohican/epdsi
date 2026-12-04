@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-03
+
 ### Added
 
-- The `GDEY0213B74` panel (2.13" 122 x 250 Monochrome, Good Display, `GxEPD2_213_GDEY0213B74` alias), on `Ssd1680Controller`. Good Display's specification for both this panel and the `GDEM0213B74` names SSD1680Z8, and the two vendor demos send the same init, so no new controller variant is needed. Bench verified on 2 Dec 2026 on a Pico 2 (async): mono Full and Partial, and `GRAY4` (four tones), on one unit with flex `FPC-A002 20.04.08`, sticker `0213BN-B74-C2`. Under Zephyr's `ssd16xx` driver this glass has no RAM offset, unlike the `FPC-7528B` `GDEM0213B74`, which sits 8 pixels over; `epdsi` renders both cleanly. Measured refresh times (full frame, `refresh()` only): `Full` 2195 ms, `FastFull` 1475 ms (faster than `Full` here, unlike the `GDEY0266T90H`) and `Partial` 764 ms; ghosting across modes was not assessed, and Good Display's quoted 0.3 s partial was not reproduced.
+- The `GDEY0213B74` panel (2.13" 122 x 250 Monochrome, Good Display, `GxEPD2_213_GDEY0213B74` alias), on `Ssd1680Controller`. Good Display's specification for both this panel and the `GDEM0213B74` names SSD1680Z8, and the two vendor demos send the same init, so no new controller variant is needed. Bench verified on 2 Dec 2026 on a Pico 2 (async): mono Full and Partial, and `GRAY4` (four tones), on one unit with flex `FPC-A002 20.04.08`, sticker `0213BN-B74-C2`. Under Zephyr's `ssd16xx` driver this glass has no RAM offset, unlike the `FPC-7528B` `GDEM0213B74`, which sits 8 pixels over; `epdsi` renders both cleanly. Measured refresh times (full frame, `refresh()` only): `Full` 2195 ms, `FastFull` 1475 ms (faster than `Full` here, unlike the `GDEY0266T90H`) and `Partial` 764 ms; ghosting across modes was not assessed, and Good Display's quoted 0.3 s partial was not reproduced. On 3 Dec 2026 the same unit also ran mono and `GRAY4` examples on a Pico 2 with the blocking API (`ssd1680_gdey0213b74_epd` and `_gray4_epd` in `rust-rpico2-discovery`), a XIAO ESP32-C3 (`xiao-esp32c3-blinky`) and a Feather RP2040 ThinkInk (`adafruit-feather-thinkink-discovery`, `Full` 2197 ms, `Partial` 766 ms, `GRAY4` 12573 ms per screen): all four border sides intact, no RAM shift, four distinct tones.
 
 ### Changed
 
@@ -873,7 +875,8 @@ Initial release.
 - `no_std` builds verified against `thumbv6m-none-eabi`, `thumbv7em-none-eabihf`, and
   `riscv32imac-unknown-none-elf`.
 
-[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/melastmohican/epdsi/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/melastmohican/epdsi/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/melastmohican/epdsi/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/melastmohican/epdsi/compare/v0.10.0...v0.10.1

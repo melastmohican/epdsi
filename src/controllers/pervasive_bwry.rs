@@ -284,8 +284,8 @@ impl PervasiveBwryController {
             }
         }
 
-        for i in 1..otp_len {
-            self.otp_data[i] = bus.read_byte_no_dc(delay).await?;
+        for byte in &mut self.otp_data[1..otp_len] {
+            *byte = bus.read_byte_no_dc(delay).await?;
         }
 
         Ok(())
