@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-05
+
 ### Added
 
 - `Jd7966xVariant::Jd79667`, `Jd79667Controller` and the `GDEY029F51H` panel (2.9" 168 x 384 Quad-Color, Good Display, JD79667AA). Init follows Good Display's demo `AU-GDEY029F51H-20230712`: PSR `0F 29`, TRES `00 A8 01 80`, no leading `POWER_SETTING` probe, reset with 20 ms, 40 ms low and 50 ms high, and a 100 ms wait between `POF` and deep sleep. The remaining registers match the `Jd79661` variant. Four byte-exact tests. Bench verified on 5 Dec 2026 on a Pico 2 with the blocking API (`jd79667_gdey029f51h_epd` in `rust-rpico2-discovery`) and the async API (`epdsi_jd79667_gdey029f51h` in `rust-rpico2-embassy-examples`). The unit has rear sticker `029SW-F51H-B2`, lot `N9B8401`, and R70H `85 02 01`, which is the JD79667AA value once the top bit is cleared. Its flex tail (`FPC-H016`) has the contacts on the rear face, so top-contact-only 24-pin sockets need a Type-D FFC cable. Also bench verified on a XIAO ESP32-C3 with the Seeed ePaper Driver Board (`jd79667_gdey029f51h_epd` in `xiao-esp32c3-blinky`). Not tested on the Adafruit Feather RP2040 ThinkInk: its 24-pin ZIF is top-contact only, and this unit's `FPC-H016` flex has its gold pads on the rear face. Face up gives an open circuit, face down reverses pins 1 to 24. It would need a 24-pin 0.5 mm Type-D (opposite-side) FFC cable (Adafruit 6384) plus a straight-through inline coupler (Adafruit 4524, contacts facing down), which are not on hand. The vendor demo's `0x4D`, `0xE7`, `0xE3`, `0xB4` and `0xB5` writes are not in the public datasheet. The demo sends PSR RES bits `00` (200 x 384) and relies on TRES for the geometry.
@@ -879,7 +881,8 @@ Initial release.
 - `no_std` builds verified against `thumbv6m-none-eabi`, `thumbv7em-none-eabihf`, and
   `riscv32imac-unknown-none-elf`.
 
-[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.5...HEAD
+[0.10.5]: https://github.com/melastmohican/epdsi/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/melastmohican/epdsi/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/melastmohican/epdsi/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/melastmohican/epdsi/compare/v0.10.1...v0.10.2
