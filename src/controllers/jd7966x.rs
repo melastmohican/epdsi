@@ -110,6 +110,10 @@ pub enum Jd7966xVariant {
     /// The F52 was also seen to draw correctly under the JD79661 init (9 Oct 2026), so this
     /// variant follows the vendor demo rather than a requirement of the IC.
     Jd79676,
+    /// JD79667AA, drives `GDEY029F51H` (168 x 384). Same opcode list as
+    /// [`Jd7966xVariant::Jd79661`] from `0x4D` on, with PSR `0F 29` (the vendor demo's value),
+    /// no leading `POWER_SETTING` probe, and the demo's longer reset timing.
+    Jd79667,
 }
 
 /// Refresh behaviour for [`Jd7966xController`].
@@ -168,6 +172,21 @@ pub struct Jd79661Controller {
 #[derive(Debug, Clone, Copy)]
 pub struct Jd79676Controller {
     inner: Jd7966xController,
+}
+
+/// Dedicated controller for the JD79667AA IC (`GDEY029F51H`).
+#[derive(Debug, Clone, Copy)]
+pub struct Jd79667Controller {
+    inner: Jd7966xController,
+}
+
+impl Jd79667Controller {
+    /// Creates a new JD79667AA controller instance configured for target display dimensions.
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            inner: Jd7966xController::new_jd79667(width, height),
+        }
+    }
 }
 
 impl Jd79660Controller {
@@ -244,6 +263,16 @@ impl Jd7966xController {
         }
     }
 
+    /// Creates a new JD79667AA controller instance configured for target display dimensions.
+    pub fn new_jd79667(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            variant: Jd7966xVariant::Jd79667,
+            refresh_mode: Jd7966xRefreshMode::Full,
+        }
+    }
+
     /// Creates a new JD7966x controller with target dimensions and variant.
     pub fn new(width: u32, height: u32, variant: Jd7966xVariant) -> Self {
         Self {
@@ -297,8 +326,11 @@ where
             // then at least 10 ms low and 10 ms high.
             delay.delay_ms(100).await;
             bus.hard_reset(delay, 10).await?;
-        } else if self.variant == Jd7966xVariant::Jd79676 {
-            // Good Display's `GDEY0213F52` demo (`EPD_init()`): at least 20 ms before reset, at
+        } else if matches!(
+            self.variant,
+            Jd7966xVariant::Jd79676 | Jd7966xVariant::Jd79667
+        ) {
+            // Good Display's `GDEY0213F52` and `GDEY029F51H` demos (`EPD_init()`): at least 20 ms before reset, at
             // least 40 ms low and at least 50 ms high. `hard_reset` uses one duration for both
             // phases, so 50 ms covers both minimums.
             delay.delay_ms(20).await;
@@ -382,6 +414,49 @@ where
                     .await?;
 
                 // Undocumented in either public datasheet; sourced from Adafruit's reference only.
+                bus.send_command_with_data(0xE7, &[0x1C]).await?;
+                bus.send_command_with_data(0xE3, &[0x22]).await?;
+                bus.send_command_with_data(0xB4, &[0xD0]).await?;
+                bus.send_command_with_data(0xB5, &[0x03]).await?;
+                bus.send_command_with_data(0xE9, &[0x01]).await?;
+                bus.send_command_with_data(cmd::PLL_CONTROL, &[0x08])
+                    .await?;
+            }
+            Jd7966xVariant::Jd79667 => {
+                // Vendor unlock key
+                bus.send_command_with_data(cmd::MAGIC_KEY, &[0x78]).await?;
+
+                // Panel Setting. The demo sends `0F 29`; the RES bits are 00 (200x384) and TRES
+                // below sets the real geometry.
+                bus.send_command_with_data(cmd::PANEL_SETTING, &[0x0F, 0x29])
+                    .await?;
+
+                bus.send_command_with_data(cmd::POWER_SETTING, &[0x07, 0x00])
+                    .await?;
+                bus.send_command_with_data(cmd::POWER_OFFSET, &[0x10, 0x54, 0x44])
+                    .await?;
+                bus.send_command_with_data(
+                    cmd::BOOSTER_SOFT_START,
+                    &[0x05, 0x00, 0x3F, 0x0A, 0x25, 0x12, 0x1A],
+                )
+                .await?;
+                bus.send_command_with_data(cmd::CDI, &[0x37]).await?;
+                bus.send_command_with_data(cmd::TCON, &[0x02, 0x02]).await?;
+
+                // Resolution: 168 x 384 (168 is already a multiple of 8).
+                let ram_width = self.width.div_ceil(8) * 8;
+                bus.send_command_with_data(
+                    cmd::RESOLUTION,
+                    &[
+                        ((ram_width >> 8) & 0xFF) as u8,
+                        (ram_width & 0xFF) as u8,
+                        ((self.height >> 8) & 0xFF) as u8,
+                        (self.height & 0xFF) as u8,
+                    ],
+                )
+                .await?;
+
+                // Undocumented in the public datasheet; present in the vendor demo.
                 bus.send_command_with_data(0xE7, &[0x1C]).await?;
                 bus.send_command_with_data(0xE3, &[0x22]).await?;
                 bus.send_command_with_data(0xB4, &[0xD0]).await?;
@@ -475,8 +550,11 @@ where
         bus.wait_busy_with_delay(delay, false).await?;
         // Good Display's `GDEY0213F51` demo (`EPD_sleep()`) waits 100 ms between POWER_OFF and
         // DEEP_SLEEP and marks it "necessary, 100mS at least". The JD79660 demo
-        // (`GDEM0154F51H`) and the `GDEY0213F52` demo have no such delay, so only JD79661 gets it.
-        if self.variant == Jd7966xVariant::Jd79661 {
+        // (`GDEM0154F51H`) and the `GDEY0213F52` demo have no such delay, so only JD79661 and JD79667 (`GDEY029F51H` demo, same note) get it.
+        if matches!(
+            self.variant,
+            Jd7966xVariant::Jd79661 | Jd7966xVariant::Jd79667
+        ) {
             delay.delay_ms(100).await;
         }
         bus.send_command_with_data(cmd::DEEP_SLEEP, &[0xA5]).await
@@ -650,6 +728,87 @@ where
     async(not(feature = "blocking"), keep_self)
 )]
 impl<SPI, DC, RST, BUSY> EpdController<SpiBusWrapper<SPI, DC, RST, BUSY>> for Jd79676Controller
+where
+    SPI: SpiDevice,
+    DC: OutputPin,
+    RST: OutputPin,
+    BUSY: InputPin + Wait,
+{
+    type Error = EpdBusError<SPI::Error, DC::Error, RST::Error, BUSY::Error>;
+
+    async fn init_sequence<DELAY: DelayNs>(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        delay: &mut DELAY,
+    ) -> Result<(), Self::Error> {
+        self.inner.init_sequence(bus, delay).await
+    }
+
+    async fn set_window(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        x_start: u32,
+        y_start: u32,
+        x_end: u32,
+        y_end: u32,
+    ) -> Result<(), Self::Error> {
+        self.inner
+            .set_window(bus, x_start, y_start, x_end, y_end)
+            .await
+    }
+
+    async fn set_cursor(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        x: u32,
+        y: u32,
+    ) -> Result<(), Self::Error> {
+        self.inner.set_cursor(bus, x, y).await
+    }
+
+    async fn write_frame(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        channel: ColorChannel,
+        data: &[u8],
+    ) -> Result<(), Self::Error> {
+        self.inner.write_frame(bus, channel, data).await
+    }
+
+    async fn write_frame_pattern(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        channel: ColorChannel,
+        byte: u8,
+        count: usize,
+    ) -> Result<(), Self::Error> {
+        self.inner
+            .write_frame_pattern(bus, channel, byte, count)
+            .await
+    }
+
+    async fn trigger_refresh<DELAY: DelayNs>(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        delay: &mut DELAY,
+    ) -> Result<(), Self::Error> {
+        self.inner.trigger_refresh(bus, delay).await
+    }
+
+    async fn sleep<DELAY: DelayNs>(
+        &mut self,
+        bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
+        delay: &mut DELAY,
+    ) -> Result<(), Self::Error> {
+        self.inner.sleep(bus, delay).await
+    }
+}
+
+#[maybe_async_cfg::maybe(
+    sync(feature = "blocking", keep_self),
+    async(not(feature = "blocking"), keep_self)
+)]
+impl<SPI, DC, RST, BUSY> EpdController<SpiBusWrapper<SPI, DC, RST, BUSY>> for Jd79667Controller
 where
     SPI: SpiDevice,
     DC: OutputPin,
