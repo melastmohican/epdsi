@@ -168,6 +168,19 @@ pub trait EpdPanel {
     /// `None` leaves the panel on its OTP gate voltage.
     const GATE_VOLTAGE: Option<u8> = None;
 
+    /// Temperature-register value an SSD1677 `FastFull` refresh writes before triggering
+    /// (`0x1A`), which picks the faster waveform.
+    ///
+    /// `None` keeps the controller's own `0x5A`, the value `GDEQ0426T82` has been verified
+    /// with. A panel whose vendor demo writes a different fast value declares it here.
+    const FAST_TEMP: Option<u8> = None;
+
+    /// Whether the panel's gates are wired in reverse relative to RAM Y addressing (SSD1677 only).
+    ///
+    /// `true` (the default) keeps the Y-decrement data entry mode `GDEQ0426T82` needs. A panel
+    /// whose vendor demo writes RAM with Y counting up from row 0 sets this to `false`.
+    const GATE_SCAN_REVERSED: bool = true;
+
     /// Optional 4-level grayscale register bundle (SSD168x-family parts only).
     ///
     /// `None` — the default — leaves the panel on plain monochrome. Opt-in only: unlike

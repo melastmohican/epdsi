@@ -925,3 +925,130 @@ epd_test!(
     test_ssd1677_rejects_a_custom_lut_of_the_wrong_length,
     ssd1677_rejects_a_custom_lut_of_the_wrong_length_body
 );
+
+// --- GDEM0397T81P: non-reversed gates and its own fast temperature -----------------------------
+
+#[test]
+fn test_ssd1677_gdem0397t81p_panel_dimensions_and_declarations() {
+    assert_eq!(GDEM0397T81P::WIDTH, 800);
+    assert_eq!(GDEM0397T81P::HEIGHT, 480);
+    assert_eq!(GDEM0397T81P::COLOR_MODE, ColorMode::BlackWhite);
+    assert_eq!(GDEM0397T81P::FAST_TEMP, Some(0x6A));
+    assert!(!GDEM0397T81P::GATE_SCAN_REVERSED);
+}
+
+#[test]
+fn test_ssd1677_gdeq0426t82_keeps_the_reversed_gate_defaults() {
+    // The new panel consts default to the values GDEQ0426T82 was verified with.
+    assert_eq!(GDEQ0426T82::FAST_TEMP, None);
+    assert!(GDEQ0426T82::GATE_SCAN_REVERSED);
+}
+
+#[maybe_async_cfg::maybe(
+    sync(feature = "blocking", keep_self),
+    async(not(feature = "blocking"), keep_self)
+)]
+async fn ssd1677_gdem0397t81p_init_sequence_body() {
+    // Good Display `EPD_HW_Init` (A8266-GDEM0397T81P-FP4G-20241127), with the crate-wide 0x40
+    // booster level and the 0x18 temperature sensor write the controller adds.
+    let records = record_ssd1677_init(Ssd1677Controller::for_panel::<GDEM0397T81P>()).await;
+    assert_eq!(
+        records,
+        vec![
+            SpiRecord::Command(0x12),
+            SpiRecord::Command(0x18),
+            SpiRecord::Data(vec![0x80]),
+            SpiRecord::Command(0x0C),
+            SpiRecord::Data(vec![0xAE, 0xC7, 0xC3, 0xC0, 0x40]),
+            SpiRecord::Command(0x01),
+            SpiRecord::Data(vec![0xDF, 0x01, 0x02]),
+            SpiRecord::Command(0x3C),
+            SpiRecord::Data(vec![0x01]),
+            SpiRecord::Command(0x11),
+            SpiRecord::Data(vec![0x03]), // Y increments, per the vendor demo
+            SpiRecord::Command(0x44),
+            SpiRecord::Data(vec![0x00, 0x00, 0x1F, 0x03]),
+            SpiRecord::Command(0x45),
+            SpiRecord::Data(vec![0x00, 0x00, 0xDF, 0x01]), // start 0, end 479
+            SpiRecord::Command(0x4E),
+            SpiRecord::Data(vec![0x00, 0x00]),
+            SpiRecord::Command(0x4F),
+            SpiRecord::Data(vec![0x00, 0x00]),
+        ]
+    );
+}
+epd_test!(
+    test_ssd1677_gdem0397t81p_init_sequence,
+    ssd1677_gdem0397t81p_init_sequence_body
+);
+
+#[maybe_async_cfg::maybe(
+    sync(feature = "blocking", keep_self),
+    async(not(feature = "blocking"), keep_self)
+)]
+async fn ssd1677_gdem0397t81p_sub_window_counts_y_upward_body() {
+    let bus_backend = RecordingSpiBus::new();
+    let dc = TestDc(&bus_backend);
+    let mut bus = SpiBusWrapper::new(&bus_backend, dc, DummyPin, DummyPin);
+    let mut controller = Ssd1677Controller::for_panel::<GDEM0397T81P>();
+
+    // Window x 16..=31, y 100..=149, cursor at its origin.
+    controller
+        .set_window(&mut bus, 16, 100, 31, 149)
+        .await
+        .unwrap();
+    controller.set_cursor(&mut bus, 16, 100).await.unwrap();
+    assert_eq!(
+        bus_backend.records.borrow().clone(),
+        vec![
+            SpiRecord::Command(0x11),
+            SpiRecord::Data(vec![0x03]),
+            SpiRecord::Command(0x44),
+            SpiRecord::Data(vec![0x10, 0x00, 0x1F, 0x00]),
+            SpiRecord::Command(0x45),
+            SpiRecord::Data(vec![100, 0x00, 149, 0x00]), // start first, end second
+            SpiRecord::Command(0x4E),
+            SpiRecord::Data(vec![0x10, 0x00]),
+            SpiRecord::Command(0x4F),
+            SpiRecord::Data(vec![100, 0x00]),
+        ]
+    );
+}
+epd_test!(
+    test_ssd1677_gdem0397t81p_sub_window_counts_y_upward,
+    ssd1677_gdem0397t81p_sub_window_counts_y_upward_body
+);
+
+#[maybe_async_cfg::maybe(
+    sync(feature = "blocking", keep_self),
+    async(not(feature = "blocking"), keep_self)
+)]
+async fn ssd1677_gdem0397t81p_fast_refresh_uses_its_own_temperature_body() {
+    let bus_backend = RecordingSpiBus::new();
+    let dc = TestDc(&bus_backend);
+    let mut bus = SpiBusWrapper::new(&bus_backend, dc, DummyPin, DummyPin);
+    let mut delay = DummyDelay;
+
+    let mut controller = Ssd1677Controller::for_panel::<GDEM0397T81P>()
+        .with_refresh_mode(Ssd1677RefreshMode::FastFull);
+    controller
+        .trigger_refresh(&mut bus, &mut delay)
+        .await
+        .unwrap();
+    assert_eq!(
+        bus_backend.records.borrow().clone(),
+        vec![
+            SpiRecord::Command(0x21),
+            SpiRecord::Data(vec![0x40, 0x00]),
+            SpiRecord::Command(0x1A),
+            SpiRecord::Data(vec![0x6A]),
+            SpiRecord::Command(0x22),
+            SpiRecord::Data(vec![0xD7]),
+            SpiRecord::Command(0x20),
+        ]
+    );
+}
+epd_test!(
+    test_ssd1677_gdem0397t81p_fast_refresh_uses_its_own_temperature,
+    ssd1677_gdem0397t81p_fast_refresh_uses_its_own_temperature_body
+);

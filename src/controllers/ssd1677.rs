@@ -7,7 +7,8 @@
 //! two, and both are expressed in *pixels* rather than the byte indices SSD1680/SSD1681 use.
 //! The target panel's gates are physically wired in reverse with no hardware gate-scan-direction bit,
 //! so `set_window`/`set_cursor` flip the Y axis in software (Y-decrement data entry mode) rather than
-//! relying on a register bit like other controllers in this crate.
+//! relying on a register bit like other controllers in this crate. A panel whose gates are not
+//! reversed sets [`EpdPanel::GATE_SCAN_REVERSED`] to `false` and gets Y-increment instead.
 
 #[cfg(feature = "blocking")]
 use embedded_hal::delay::DelayNs;
@@ -99,7 +100,8 @@ pub enum Ssd1677RefreshMode {
     #[default]
     Full,
     /// Full display update forced to a faster waveform via a direct temperature-register override
-    /// (`WRITE_TEMP_REG = 0x5A`, `UPDATE_DISPLAY_CTRL2 = 0xD7`).
+    /// (`WRITE_TEMP_REG = 0x5A` unless the panel declares [`EpdPanel::FAST_TEMP`],
+    /// `UPDATE_DISPLAY_CTRL2 = 0xD7`).
     FastFull,
     /// Partial display update using the controller's built-in fast LUT (`UPDATE_DISPLAY_CTRL2 = 0xFF`).
     ///
@@ -140,6 +142,8 @@ pub struct Ssd1677Controller {
     gate_voltage: Option<u8>,
     custom_lut: Option<&'static [u8]>,
     gray4: Option<Gray4Registers>,
+    fast_temp: Option<u8>,
+    gates_reversed: bool,
     ram_auto_fill: bool,
     /// Visible-space origin of the last window set, so the RAM address counter can be restored
     /// after a hardware fill sweep leaves it wherever it finished.
@@ -157,6 +161,8 @@ impl Ssd1677Controller {
             gate_voltage: None,
             custom_lut: None,
             gray4: None,
+            fast_temp: None,
+            gates_reversed: true,
             ram_auto_fill: true,
             window_origin: (0, 0),
         }
@@ -196,6 +202,8 @@ impl Ssd1677Controller {
             .with_vcom(P::VCOM)
             .with_gate_voltage(P::GATE_VOLTAGE)
             .with_lut(P::CUSTOM_LUT)
+            .with_fast_temp(P::FAST_TEMP)
+            .with_gates_reversed(P::GATE_SCAN_REVERSED)
     }
 
     /// Sets the VCOM register (`0x2C`) written during init (builder method).
@@ -258,6 +266,21 @@ impl Ssd1677Controller {
     /// rather than the generic `render_paged_gray4`.
     pub fn with_gray4(mut self, gray4: Option<Gray4Registers>) -> Self {
         self.gray4 = gray4;
+        self
+    }
+
+    /// Sets the temperature-register value a [`Ssd1677RefreshMode::FastFull`] refresh writes
+    /// (builder method). `None` keeps the default `0x5A`.
+    pub fn with_fast_temp(mut self, fast_temp: Option<u8>) -> Self {
+        self.fast_temp = fast_temp;
+        self
+    }
+
+    /// Sets whether the panel's gates are wired in reverse relative to RAM Y addressing (builder
+    /// method). `true` is the default and uses the Y-decrement data entry mode; `false` uses
+    /// Y-increment (`DATA_ENTRY_MODE = 0x03`) with plain Y addresses.
+    pub fn with_gates_reversed(mut self, reversed: bool) -> Self {
+        self.gates_reversed = reversed;
         self
     }
 
@@ -483,13 +506,20 @@ where
         // Y is reversed in RAM: the panel gates are physically wired in reverse, so the visible-space
         // window (y_start..=y_end) maps to a decrementing RAM Y range starting at the "high" end.
         let h = y_end - y_start + 1;
-        let yy = self.height - y_start - h;
-        let yy_end = self.height - y_start - 1;
+        // A non-reversed panel counts Y upward from the first row (entry mode 0x03), so the
+        // window is the visible range as given.
+        // `(first, second)` is the start/end pair in the order `SET_RAMYPOS` takes it.
+        let (y_first, y_second) = if self.gates_reversed {
+            (self.height - y_start - 1, self.height - y_start - h)
+        } else {
+            (y_start, y_end)
+        };
+        let entry_mode = if self.gates_reversed { 0x01 } else { 0x03 };
 
         self.window_origin = (x_start, y_start);
 
-        // Re-assert Y-decrement data entry alongside every window change, matching GxEPD2.
-        bus.send_command_with_data(cmd::DATA_ENTRY_MODE, &[0x01])
+        // Re-assert the data entry mode alongside every window change, matching GxEPD2.
+        bus.send_command_with_data(cmd::DATA_ENTRY_MODE, &[entry_mode])
             .await?;
         bus.send_command_with_data(
             cmd::SET_RAMXPOS,
@@ -504,10 +534,10 @@ where
         bus.send_command_with_data(
             cmd::SET_RAMYPOS,
             &[
-                (yy_end & 0xFF) as u8,
-                ((yy_end >> 8) & 0xFF) as u8,
-                (yy & 0xFF) as u8,
-                ((yy >> 8) & 0xFF) as u8,
+                (y_first & 0xFF) as u8,
+                ((y_first >> 8) & 0xFF) as u8,
+                (y_second & 0xFF) as u8,
+                ((y_second >> 8) & 0xFF) as u8,
             ],
         )
         .await
@@ -521,7 +551,11 @@ where
     ) -> Result<(), Self::Error> {
         // 2-byte, pixel-valued X counter to match `SET_RAMXPOS`; see `set_window`.
         let xx = x & !7;
-        let yy_cursor = self.height - 1 - y;
+        let yy_cursor = if self.gates_reversed {
+            self.height - 1 - y
+        } else {
+            y
+        };
         bus.send_command_with_data(
             cmd::SET_RAMXCNT,
             &[(xx & 0xFF) as u8, ((xx >> 8) & 0xFF) as u8],
@@ -615,7 +649,7 @@ where
             .await?;
 
         if self.refresh_mode == Ssd1677RefreshMode::FastFull {
-            bus.send_command_with_data(cmd::WRITE_TEMP_REG, &[0x5A])
+            bus.send_command_with_data(cmd::WRITE_TEMP_REG, &[self.fast_temp.unwrap_or(0x5A)])
                 .await?;
         }
 

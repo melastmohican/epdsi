@@ -1,7 +1,7 @@
 //! # `epdsi` — E-Paper Display Serial Interface Framework
 //!
 //! A `no_std`, [`embedded-hal`] 1.0 compatible driver framework for Electronic Paper
-//! Displays (EPDs), covering sixteen controllers and twenty-five panels behind one API — blocking or
+//! Displays (EPDs), covering sixteen controllers and twenty-six panels behind one API — blocking or
 //! async, see the "Cargo features" section below.
 //!
 //! Most EPD crates bind one driver IC to one panel. `epdsi` separates the two, so adding
@@ -50,7 +50,7 @@
 //! | [`Uc8175Controller`] | [`GDEW0102I4FC`] | 80 × 128 | Monochrome |
 //! | [`Uc8179Controller`] | [`HINK_T075A04`] / [`GDEY075T7`] / [`GxEPD2_750_GDEY075T7`] | 800 × 480 | Monochrome |
 //! | [`Ssd2681Controller`] | [`GDEM0154F61H`] | 200 × 200 | Quad-Color |
-//! | [`Ssd1677Controller`] | [`GDEQ0426T82`] / [`GxEPD2_426_GDEQ0426T82`] | 800 × 480 | Monochrome |
+//! | [`Ssd1677Controller`] | [`GDEQ0426T82`] / [`GxEPD2_426_GDEQ0426T82`], [`GDEM0397T81P`] | 800 × 480 | Monochrome |
 //! | [`Ed2208Controller`] | [`GDEP073E01`] | 800 × 480 | Spectra 6 (4 bpp) |
 //! | [`PervasiveBwController`] | [`E2266KS0C1`], [`E2290KS0F1`] | 152 × 296, 168 × 384 | Monochrome |
 //! | [`PervasiveBwryController`] | [`E2154QS0F1`], [`E2417QS0A3`] | 152 × 152, 400 × 300 | Quad-Color (Spectra-4) |
@@ -621,6 +621,7 @@
 //! [`GDEM0154F61H`]: panels::GDEM0154F61H
 //! [`SE0352N14TNGA0`]: panels::SE0352N14TNGA0
 //! [`GDEQ0426T82`]: panels::GDEQ0426T82
+//! [`GDEM0397T81P`]: panels::GDEM0397T81P
 //! [`GxEPD2_426_GDEQ0426T82`]: panels::GxEPD2_426_GDEQ0426T82
 //! [`GDEP073E01`]: panels::GDEP073E01
 //! [`E2266KS0C1`]: panels::E2266KS0C1
