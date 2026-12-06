@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-05
+
+### Added
+
+- `Uc8179Controller`, `Uc8179RefreshMode` (`Full`, `Fast`, `Partial`, `Gray4`), `Uc8179Orientation` (`Normal`, `Rotate180`, PSR `1F` or `13`, a 180 degree turn in hardware that reached every profile on the bench) and the `HINK_T075A04` panel (7.5" 800 x 480 Monochrome), with `GDEY075T7` and `GxEPD2_750_GDEY075T7` as aliases. The unit is a SeekInk `HINK-T075A04-A0` module (Seeed Studio SKU 104990861, UC8179, not Good Display glass), used through the `GDEY075T7` alias because the controller, raster, outline and init bytes match. Only that unit has been tested. Init follows Good Display's `A32-GDEY075T7-FP4G-20241217` demo, checked against the UltraChip UC8179c C0.6 datasheet: `Full` (OTP waveform, about 3.8 s measured), `Fast` (forced temperature `E5 5A`), `Partial` (CDI `A9 07`, windowed, `E5 6E`, about 850 ms measured whatever the window size) and `Gray4` (the fast init with `E5 5F`, no LUT). 14 byte-exact tests in blocking and async. ESPHome's two-pass fast full and GxEPD2's extra power writes (POWER SETTING byte `09`, PWS `E3 22`) were benched and left out: neither changed the picture or the time. Bench verified on 5 Dec 2026 on a Pico 2 with the blocking API (`uc8179_gdey075t7_epd`, `uc8179_gdey075t7_gray4_epd` and `uc8179_gdey075t7_macpaint` in `rust-rpico2-discovery`) and the async API (`epdsi_uc8179_gdey075t7`, `epdsi_uc8179_gdey075t7_gray4` and `epdsi_uc8179_gdey075t7_macpaint` in `rust-rpico2-embassy-examples`), on a XIAO ESP32-C3 on the Seeed ePaper Driver Board (the same three examples without the `epdsi_` prefix, in `xiao-esp32c3-blinky`, 853 ms per partial update there), and on an Adafruit Feather RP2040 ThinkInk (the same three, in `adafruit-feather-thinkink-discovery`; this panel's flex plugs into the ThinkInk ZIF as supplied, unlike the `GDEY029F51H` flex, which needs a Type-D cable).
+- Three behaviours found on the bench, now in the controller docs. The chip's CDI `DDX[0]` bit sets the pixel polarity, so `Full`, `Fast` and `Gray4` (CDI `10 07`, 1 is black) invert every byte on the way out while `Partial` (CDI `A9 07`, 1 is white) sends it as given, and callers always pass white as 1. In `Partial` and `Gray4` the caller must write the old plane before the new one, or each update draws over the last. Every windowed refresh is followed by `PARTIAL_OUT`, as Good Display's clock update does. `Gray4` puts epdsi's `BlackWhite` plane on the chip's old plane and `RedYellow` on the new plane, with `Gray4Polarity::ADAFRUIT_SSD1677`.
+
 ## [0.10.5] - 2026-12-05
 
 ### Added
@@ -881,7 +888,8 @@ Initial release.
 - `no_std` builds verified against `thumbv6m-none-eabi`, `thumbv7em-none-eabihf`, and
   `riscv32imac-unknown-none-elf`.
 
-[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.5...HEAD
+[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.6...HEAD
+[0.10.6]: https://github.com/melastmohican/epdsi/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/melastmohican/epdsi/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/melastmohican/epdsi/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/melastmohican/epdsi/compare/v0.10.2...v0.10.3

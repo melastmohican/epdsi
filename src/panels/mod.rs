@@ -22,6 +22,7 @@ pub mod gdey0266t90h;
 pub mod gdey0266z90;
 pub mod gdey037t03;
 pub mod gdey042t81;
+pub mod hinkt075a04;
 pub mod se0352n14tnga0;
 pub mod zjy122250;
 
@@ -47,5 +48,6 @@ pub use gdey0266t90h::GDEY0266T90H;
 pub use gdey0266z90::{GxEPD2_266c, GDEY0266Z90};
 pub use gdey037t03::{GxEPD2_370_GDEY037T03, GDEY037T03};
 pub use gdey042t81::GDEY042T81;
+pub use hinkt075a04::{GxEPD2_750_GDEY075T7, GDEY075T7, HINK_T075A04};
 pub use se0352n14tnga0::SE0352N14TNGA0;
 pub use zjy122250::{GxEPD2_213c_GDEY0213F51, GDEY0213F51, ZJY122250_0213AJH_E5};

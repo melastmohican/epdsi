@@ -1,7 +1,7 @@
 //! # `epdsi` — E-Paper Display Serial Interface Framework
 //!
 //! A `no_std`, [`embedded-hal`] 1.0 compatible driver framework for Electronic Paper
-//! Displays (EPDs), covering fifteen controllers and twenty-four panels behind one API — blocking or
+//! Displays (EPDs), covering sixteen controllers and twenty-five panels behind one API — blocking or
 //! async, see the "Cargo features" section below.
 //!
 //! Most EPD crates bind one driver IC to one panel. `epdsi` separates the two, so adding
@@ -48,6 +48,7 @@
 //! | [`Uc8253Controller`] | [`GDEY037T03`], [`SE0352N14TNGA0`] | 240 × 416, 240 × 360 | Monochrome, Tri-Color |
 //! | [`Uc8151dController`] | [`GDEW0215T12`] | 112 × 208 | Monochrome |
 //! | [`Uc8175Controller`] | [`GDEW0102I4FC`] | 80 × 128 | Monochrome |
+//! | [`Uc8179Controller`] | [`HINK_T075A04`] / [`GDEY075T7`] / [`GxEPD2_750_GDEY075T7`] | 800 × 480 | Monochrome |
 //! | [`Ssd2681Controller`] | [`GDEM0154F61H`] | 200 × 200 | Quad-Color |
 //! | [`Ssd1677Controller`] | [`GDEQ0426T82`] / [`GxEPD2_426_GDEQ0426T82`] | 800 × 480 | Monochrome |
 //! | [`Ed2208Controller`] | [`GDEP073E01`] | 800 × 480 | Spectra 6 (4 bpp) |
@@ -583,6 +584,7 @@
 //! [`Uc8253Controller`]: controllers::Uc8253Controller
 //! [`Uc8151dController`]: controllers::Uc8151dController
 //! [`Uc8175Controller`]: controllers::Uc8175Controller
+//! [`Uc8179Controller`]: controllers::Uc8179Controller
 //! [`Ssd2681Controller`]: controllers::Ssd2681Controller
 //! [`Jd7966xController`]: controllers::Jd7966xController
 //! [`Jd79660Controller`]: controllers::Jd79660Controller
@@ -607,6 +609,9 @@
 //! [`GxEPD2_213c_GDEY0213F51`]: panels::GxEPD2_213c_GDEY0213F51
 //! [`GDEY0213F52`]: panels::GDEY0213F52
 //! [`GDEY029F51H`]: panels::GDEY029F51H
+//! [`HINK_T075A04`]: panels::HINK_T075A04
+//! [`GDEY075T7`]: panels::GDEY075T7
+//! [`GxEPD2_750_GDEY075T7`]: panels::GxEPD2_750_GDEY075T7
 //! [`GDEM037F51`]: panels::GDEM037F51
 //! [`GDEM0154F51H`]: panels::GDEM0154F51H
 //! [`GxEPD2_154c_GDEM0154F51H`]: panels::GxEPD2_154c_GDEM0154F51H
