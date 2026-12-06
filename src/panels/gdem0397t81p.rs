@@ -9,7 +9,7 @@
 //!   Build it with `Ssd1677Controller::for_panel::<GDEM0397T81P>()`: that call picks up this
 //!   panel's [`FAST_TEMP`](EpdPanel::FAST_TEMP) and [`GATE_SCAN_REVERSED`](EpdPanel::GATE_SCAN_REVERSED)
 //!   values. `Ssd1677Controller::new(...)` alone leaves both at the `GDEQ0426T82` defaults, which
-//!   renders this panel flipped.
+//!   renders this panel mirrored on the Waveshare board.
 //! - **Native Resolution**: 800 x 480 pixels. The vendor demo names it 480 x 800 (`EPD_WIDTH` is
 //!   the gate count there); it is the same raster, with 800 sources and 480 gates.
 //! - **Busy Polarity**: Active-**HIGH** (busy while HIGH), per the vendor demo's `Epaper_READBUSY`.
@@ -20,10 +20,12 @@
 //!   driver as a second source.
 //!
 //! ### Deliberate departures from the vendor demo
-//! - **Gate direction**: the demo writes RAM with data entry mode `0x03` (Y counts up from 0).
-//!   This panel therefore sets `GATE_SCAN_REVERSED = false`, which is the opposite of
-//!   `GDEQ0426T82`. Waveshare's full-refresh init uses `0x01`, but its partial path resets to
-//!   the power-on default (`0x03`), so it does not contradict the vendor demo.
+//! - **Gate direction**: the Good Display demo writes RAM with data entry mode `0x03` (Y counts up
+//!   from 0). This panel sets `GATE_SCAN_REVERSED = true` instead: Y-decrement entry mode `0x01`
+//!   and a Y range of 479 down to 0, which is what Waveshare's `EPD_3in97` init writes. Benched on
+//!   the Waveshare ESP32-S3-ePaper-3.97 on 6 Dec 2026: with `false` the picture came out mirrored,
+//!   with `true` the text reads correctly and the layout matches the demo. The `0x03` direction
+//!   has not been benched on a bare Good Display module.
 //! - **Booster soft-start**: the controller writes `0x40` as the last byte of `0x0C`, the crate-wide
 //!   SSD1677 choice. Both demos write `0x80`. The datasheet lists both as valid inrush levels.
 //! - **Display update control 1**: epdsi writes `0x21` before every trigger, which neither demo does.
@@ -50,6 +52,6 @@ impl EpdPanel for GDEM0397T81P {
     /// Fast refresh temperature register value from the vendor demo's `EPD_HW_Init_Fast`.
     const FAST_TEMP: Option<u8> = Some(0x6A);
 
-    /// The vendor demo counts RAM Y upward from the first row.
-    const GATE_SCAN_REVERSED: bool = false;
+    /// Waveshare's init counts RAM Y downward (entry mode `0x01`). Benched on the board.
+    const GATE_SCAN_REVERSED: bool = true;
 }

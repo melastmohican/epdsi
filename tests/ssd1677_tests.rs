@@ -926,7 +926,7 @@ epd_test!(
     ssd1677_rejects_a_custom_lut_of_the_wrong_length_body
 );
 
-// --- GDEM0397T81P: non-reversed gates and its own fast temperature -----------------------------
+// --- GDEM0397T81P: reversed gates (Waveshare board) and its own fast temperature --------------
 
 #[test]
 fn test_ssd1677_gdem0397t81p_panel_dimensions_and_declarations() {
@@ -934,7 +934,7 @@ fn test_ssd1677_gdem0397t81p_panel_dimensions_and_declarations() {
     assert_eq!(GDEM0397T81P::HEIGHT, 480);
     assert_eq!(GDEM0397T81P::COLOR_MODE, ColorMode::BlackWhite);
     assert_eq!(GDEM0397T81P::FAST_TEMP, Some(0x6A));
-    assert!(!GDEM0397T81P::GATE_SCAN_REVERSED);
+    assert!(GDEM0397T81P::GATE_SCAN_REVERSED);
 }
 
 #[test]
@@ -949,8 +949,9 @@ fn test_ssd1677_gdeq0426t82_keeps_the_reversed_gate_defaults() {
     async(not(feature = "blocking"), keep_self)
 )]
 async fn ssd1677_gdem0397t81p_init_sequence_body() {
-    // Good Display `EPD_HW_Init` (A8266-GDEM0397T81P-FP4G-20241127), with the crate-wide 0x40
-    // booster level and the 0x18 temperature sensor write the controller adds.
+    // Waveshare `EPD_3IN97_Init` (ESP32-S3-ePaper-3.97 Arduino demo): data entry 0x01 and a Y range
+    // counting 479 down to 0, with the crate-wide 0x40 booster level and the 0x18 temperature
+    // sensor write the controller adds.
     let records = record_ssd1677_init(Ssd1677Controller::for_panel::<GDEM0397T81P>()).await;
     assert_eq!(
         records,
@@ -965,15 +966,15 @@ async fn ssd1677_gdem0397t81p_init_sequence_body() {
             SpiRecord::Command(0x3C),
             SpiRecord::Data(vec![0x01]),
             SpiRecord::Command(0x11),
-            SpiRecord::Data(vec![0x03]), // Y increments, per the vendor demo
+            SpiRecord::Data(vec![0x01]), // Y decrements, per Waveshare's init
             SpiRecord::Command(0x44),
             SpiRecord::Data(vec![0x00, 0x00, 0x1F, 0x03]),
             SpiRecord::Command(0x45),
-            SpiRecord::Data(vec![0x00, 0x00, 0xDF, 0x01]), // start 0, end 479
+            SpiRecord::Data(vec![0xDF, 0x01, 0x00, 0x00]), // start 479, end 0
             SpiRecord::Command(0x4E),
             SpiRecord::Data(vec![0x00, 0x00]),
             SpiRecord::Command(0x4F),
-            SpiRecord::Data(vec![0x00, 0x00]),
+            SpiRecord::Data(vec![0xDF, 0x01]), // cursor at row 479
         ]
     );
 }
@@ -986,7 +987,7 @@ epd_test!(
     sync(feature = "blocking", keep_self),
     async(not(feature = "blocking"), keep_self)
 )]
-async fn ssd1677_gdem0397t81p_sub_window_counts_y_upward_body() {
+async fn ssd1677_gdem0397t81p_sub_window_counts_y_downward_body() {
     let bus_backend = RecordingSpiBus::new();
     let dc = TestDc(&bus_backend);
     let mut bus = SpiBusWrapper::new(&bus_backend, dc, DummyPin, DummyPin);
@@ -1002,21 +1003,21 @@ async fn ssd1677_gdem0397t81p_sub_window_counts_y_upward_body() {
         bus_backend.records.borrow().clone(),
         vec![
             SpiRecord::Command(0x11),
-            SpiRecord::Data(vec![0x03]),
+            SpiRecord::Data(vec![0x01]),
             SpiRecord::Command(0x44),
             SpiRecord::Data(vec![0x10, 0x00, 0x1F, 0x00]),
             SpiRecord::Command(0x45),
-            SpiRecord::Data(vec![100, 0x00, 149, 0x00]), // start first, end second
+            SpiRecord::Data(vec![123, 0x01, 74, 0x01]), // rows 379 down to 330
             SpiRecord::Command(0x4E),
             SpiRecord::Data(vec![0x10, 0x00]),
             SpiRecord::Command(0x4F),
-            SpiRecord::Data(vec![100, 0x00]),
+            SpiRecord::Data(vec![123, 0x01]),
         ]
     );
 }
 epd_test!(
-    test_ssd1677_gdem0397t81p_sub_window_counts_y_upward,
-    ssd1677_gdem0397t81p_sub_window_counts_y_upward_body
+    test_ssd1677_gdem0397t81p_sub_window_counts_y_downward,
+    ssd1677_gdem0397t81p_sub_window_counts_y_downward_body
 );
 
 #[maybe_async_cfg::maybe(
