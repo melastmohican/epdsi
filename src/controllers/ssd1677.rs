@@ -107,7 +107,11 @@ pub enum Ssd1677RefreshMode {
     ///
     /// The trigger is preceded by a hard reset plus `TEMP_CONTROL = 0x80` and
     /// `BORDER_WAVEFORM_CONTROL = 0x80`, matching Good Display's own `EPD_Dis_Part` reference for
-    /// `GDEQ0426T82`.
+    /// `GDEQ0426T82`. A panel that sets [`EpdPanel::PARTIAL_KEEPS_POWER`] instead powers the analog
+    /// block up once (`0xE0`) and triggers with `0xFC`, with no reset (GxEPD2's flow). In that flow a
+    /// full refresh that follows partial steps needs [`EpdDriver::init`](crate::driver::EpdDriver::init)
+    /// first, as GxEPD2 and Waveshare's own demo do; benched on the Waveshare ESP32-S3-ePaper-3.97,
+    /// where skipping it (even after powering the block off with `0x83`) left the old picture.
     Partial,
     /// First pass of the two-pass Gray4 sequence (see [`EpdPanel::GRAY4`]): a full refresh using
     /// the OTP LUT with the Red/Yellow RAM plane bypassed (`DISPLAY_UPDATE_CTRL1 = [0x40, 0x00]`,
@@ -145,6 +149,9 @@ pub struct Ssd1677Controller {
     fast_temp: Option<u8>,
     gates_reversed: bool,
     ram_auto_fill: bool,
+    partial_keeps_power: bool,
+    /// True while the analog block is powered up by a keep-power partial trigger or `0xE0`.
+    analog_on: bool,
     /// Visible-space origin of the last window set, so the RAM address counter can be restored
     /// after a hardware fill sweep leaves it wherever it finished.
     window_origin: (u32, u32),
@@ -164,6 +171,8 @@ impl Ssd1677Controller {
             fast_temp: None,
             gates_reversed: true,
             ram_auto_fill: true,
+            partial_keeps_power: false,
+            analog_on: false,
             window_origin: (0, 0),
         }
     }
@@ -204,6 +213,7 @@ impl Ssd1677Controller {
             .with_lut(P::CUSTOM_LUT)
             .with_fast_temp(P::FAST_TEMP)
             .with_gates_reversed(P::GATE_SCAN_REVERSED)
+            .with_partial_keeps_power(P::PARTIAL_KEEPS_POWER)
     }
 
     /// Sets the VCOM register (`0x2C`) written during init (builder method).
@@ -281,6 +291,15 @@ impl Ssd1677Controller {
     /// Y-increment (`DATA_ENTRY_MODE = 0x03`) with plain Y addresses.
     pub fn with_gates_reversed(mut self, reversed: bool) -> Self {
         self.gates_reversed = reversed;
+        self
+    }
+
+    /// Selects the GxEPD2-style partial flow (builder method): power the analog block up once
+    /// (`0x22 = 0xE0`, `0x20`), then trigger each [`Ssd1677RefreshMode::Partial`] step with
+    /// `0x21 = [0x00, 0x00]`, `0x22 = 0xFC`, `0x20`, with no hard reset or register rewrite
+    /// between steps. `false` is the default and keeps the Good Display demo flow.
+    pub fn with_partial_keeps_power(mut self, keeps_power: bool) -> Self {
+        self.partial_keeps_power = keeps_power;
         self
     }
 
@@ -404,6 +423,7 @@ where
         bus: &mut SpiBusWrapper<SPI, DC, RST, BUSY>,
         delay: &mut DELAY,
     ) -> Result<(), Self::Error> {
+        self.analog_on = false;
         bus.hard_reset(delay, 10).await?;
         bus.send_command(cmd::SW_RESET).await?;
         // Datasheet (Rev 1.0, command 0x12): BUSY is high while the reset runs, and the operation
@@ -632,6 +652,25 @@ where
         // precedes a partial trigger with a hard reset plus `TEMP_CONTROL = 0x80` and
         // `BORDER_WAVEFORM_CONTROL = 0x80`, matching the same preamble confirmed for the SSD1680
         // partial path in `GDEM0213B74`/`GDEY0266T90`'s own vendor packages.
+        if self.refresh_mode == Ssd1677RefreshMode::Partial && self.partial_keeps_power {
+            // GxEPD2 flow: power up once, then 0xFC leaves the analog block on between steps.
+            if !self.analog_on {
+                bus.send_command_with_data(cmd::UPDATE_DISPLAY_CTRL2, &[0xE0])
+                    .await?;
+                bus.send_command(cmd::MASTER_ACTIVATE).await?;
+                bus.wait_busy_with_delay(delay, true).await?;
+                self.analog_on = true;
+            }
+            bus.send_command_with_data(cmd::DISPLAY_UPDATE_CTRL1, &[0x00, 0x00])
+                .await?;
+            bus.send_command_with_data(cmd::UPDATE_DISPLAY_CTRL2, &[0xFC])
+                .await?;
+            bus.send_command(cmd::MASTER_ACTIVATE).await?;
+            return bus.wait_busy_with_delay(delay, true).await;
+        }
+        // Every other trigger ends with the analog block powered down.
+        self.analog_on = false;
+
         if self.refresh_mode == Ssd1677RefreshMode::Partial {
             bus.hard_reset(delay, 10).await?;
             bus.send_command_with_data(cmd::TEMP_CONTROL, &[0x80])

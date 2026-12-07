@@ -181,6 +181,16 @@ pub trait EpdPanel {
     /// whose vendor demo writes RAM with Y counting up from row 0 sets this to `false`.
     const GATE_SCAN_REVERSED: bool = true;
 
+    /// Whether an SSD1677 `Partial` refresh follows the GxEPD2 flow instead of the Good Display
+    /// demo flow (SSD1677 only).
+    ///
+    /// `false` (the default) keeps the demo flow `GDEQ0426T82` was benched with: a hard reset and
+    /// two register writes before every `0xFF` trigger. `true` powers the analog block up once
+    /// (`0x22 = 0xE0`), then triggers with `0xFC` and no reset, so the supply stays on between
+    /// steps. On the Waveshare ESP32-S3-ePaper-3.97 the demo flow made a drawn stroke blink on
+    /// every step, and this flow did not. Run `init()` before a full refresh that follows partials.
+    const PARTIAL_KEEPS_POWER: bool = false;
+
     /// Optional 4-level grayscale register bundle (SSD168x-family parts only).
     ///
     /// `None` — the default — leaves the panel on plain monochrome. Opt-in only: unlike

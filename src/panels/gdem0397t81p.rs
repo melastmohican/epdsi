@@ -28,6 +28,11 @@
 //!   has not been benched on a bare Good Display module.
 //! - **Booster soft-start**: the controller writes `0x40` as the last byte of `0x0C`, the crate-wide
 //!   SSD1677 choice. Both demos write `0x80`. The datasheet lists both as valid inrush levels.
+//! - **Partial refresh**: `PARTIAL_KEEPS_POWER = true` follows GxEPD2's flow (one `0xE0` power-up,
+//!   then `0xFC`, no reset) instead of the demo's reset plus `0xFF`. Benched on the Waveshare board
+//!   on 6 Dec 2026: the demo flow made every stroke blink, this one did not. Run `init()` before a
+//!   full refresh that follows partials. Slow fading of the ink over many partial steps remains
+//!   and shows with every Arduino driver too.
 //! - **Display update control 1**: epdsi writes `0x21` before every trigger, which neither demo does.
 //! - **Not wired yet**: Gray4. Waveshare ships a 4-gray init for this panel, but nothing here has
 //!   been benched against it.
@@ -54,4 +59,8 @@ impl EpdPanel for GDEM0397T81P {
 
     /// Waveshare's init counts RAM Y downward (entry mode `0x01`). Benched on the board.
     const GATE_SCAN_REVERSED: bool = true;
+
+    /// GxEPD2's partial flow. The Good Display demo flow (reset, then `0xFF`) made drawn strokes
+    /// blink on every step on the Waveshare board; powering up once and using `0xFC` did not.
+    const PARTIAL_KEEPS_POWER: bool = true;
 }

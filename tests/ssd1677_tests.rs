@@ -935,6 +935,7 @@ fn test_ssd1677_gdem0397t81p_panel_dimensions_and_declarations() {
     assert_eq!(GDEM0397T81P::COLOR_MODE, ColorMode::BlackWhite);
     assert_eq!(GDEM0397T81P::FAST_TEMP, Some(0x6A));
     assert!(GDEM0397T81P::GATE_SCAN_REVERSED);
+    assert!(GDEM0397T81P::PARTIAL_KEEPS_POWER);
 }
 
 #[test]
@@ -942,6 +943,7 @@ fn test_ssd1677_gdeq0426t82_keeps_the_reversed_gate_defaults() {
     // The new panel consts default to the values GDEQ0426T82 was verified with.
     assert_eq!(GDEQ0426T82::FAST_TEMP, None);
     assert!(GDEQ0426T82::GATE_SCAN_REVERSED);
+    assert!(!GDEQ0426T82::PARTIAL_KEEPS_POWER);
 }
 
 #[maybe_async_cfg::maybe(
@@ -1052,4 +1054,68 @@ async fn ssd1677_gdem0397t81p_fast_refresh_uses_its_own_temperature_body() {
 epd_test!(
     test_ssd1677_gdem0397t81p_fast_refresh_uses_its_own_temperature,
     ssd1677_gdem0397t81p_fast_refresh_uses_its_own_temperature_body
+);
+
+#[maybe_async_cfg::maybe(
+    sync(feature = "blocking", keep_self),
+    async(not(feature = "blocking"), keep_self)
+)]
+async fn ssd1677_gdem0397t81p_partial_powers_up_once_and_never_resets_body() {
+    let bus_backend = RecordingSpiBus::new();
+    let dc = TestDc(&bus_backend);
+    let mut bus = SpiBusWrapper::new(&bus_backend, dc, DummyPin, DummyPin);
+    let mut delay = DummyDelay;
+
+    let mut controller = Ssd1677Controller::for_panel::<GDEM0397T81P>()
+        .with_refresh_mode(Ssd1677RefreshMode::Partial);
+
+    let power_up = [
+        SpiRecord::Command(0x22),
+        SpiRecord::Data(vec![0xE0]),
+        SpiRecord::Command(0x20),
+    ];
+    let step = [
+        SpiRecord::Command(0x21),
+        SpiRecord::Data(vec![0x00, 0x00]),
+        SpiRecord::Command(0x22),
+        SpiRecord::Data(vec![0xFC]),
+        SpiRecord::Command(0x20),
+    ];
+
+    // First partial: power-up, then the 0xFC trigger. No 0x18/0x3C preamble.
+    controller
+        .trigger_refresh(&mut bus, &mut delay)
+        .await
+        .unwrap();
+    let mut expected: Vec<SpiRecord> = power_up.to_vec();
+    expected.extend(step.clone());
+    assert_eq!(bus_backend.records.borrow().clone(), expected);
+
+    // Second partial: the analog block is still on, so only the trigger.
+    bus_backend.records.borrow_mut().clear();
+    controller
+        .trigger_refresh(&mut bus, &mut delay)
+        .await
+        .unwrap();
+    assert_eq!(bus_backend.records.borrow().clone(), step.to_vec());
+
+    // A full refresh powers the block down, so the next partial powers it up again.
+    controller.set_refresh_mode(Ssd1677RefreshMode::Full);
+    controller
+        .trigger_refresh(&mut bus, &mut delay)
+        .await
+        .unwrap();
+    controller.set_refresh_mode(Ssd1677RefreshMode::Partial);
+    bus_backend.records.borrow_mut().clear();
+    controller
+        .trigger_refresh(&mut bus, &mut delay)
+        .await
+        .unwrap();
+    let mut expected: Vec<SpiRecord> = power_up.to_vec();
+    expected.extend(step);
+    assert_eq!(bus_backend.records.borrow().clone(), expected);
+}
+epd_test!(
+    test_ssd1677_gdem0397t81p_partial_powers_up_once_and_never_resets,
+    ssd1677_gdem0397t81p_partial_powers_up_once_and_never_resets_body
 );
