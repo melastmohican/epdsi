@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.7] - 2026-12-06
+
 ### Added
 
 - The `GDEM0397T81P` panel (3.97" 800 x 480 Monochrome, Good Display, SSD1677) on `Ssd1677Controller`, the panel on Waveshare's ESP32-S3-ePaper-3.97 board. Init, refresh bytes and the 4-gray sequence follow Good Display's `A8266-GDEM0397T81P-FP4G-20241127` demo and Waveshare's `EPD_3in97` driver. Bench verified on 6 Dec 2026 on that board with the async API: full refresh 2.1 s, `FastFull` 1.7 s, partial 0.4 s.
@@ -896,7 +898,8 @@ Initial release.
 - `no_std` builds verified against `thumbv6m-none-eabi`, `thumbv7em-none-eabihf`, and
   `riscv32imac-unknown-none-elf`.
 
-[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.6...HEAD
+[Unreleased]: https://github.com/melastmohican/epdsi/compare/v0.10.7...HEAD
+[0.10.7]: https://github.com/melastmohican/epdsi/compare/v0.10.6...v0.10.7
 [0.10.6]: https://github.com/melastmohican/epdsi/compare/v0.10.5...v0.10.6
 [0.10.5]: https://github.com/melastmohican/epdsi/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/melastmohican/epdsi/compare/v0.10.3...v0.10.4

@@ -138,7 +138,7 @@ pub enum Ssd1677RefreshMode {
     /// (`WRITE_TEMP_REG = 0x5A`, `DISPLAY_UPDATE_CTRL1 = [0x00, 0x00]`, `UPDATE_DISPLAY_CTRL2 =
     /// 0xD7`). This is what both Good Display's `GDEM0397T81P` demo (`EPD_HW_Init_4G`) and
     /// Waveshare's `EPD_3in97` (`EPD_3IN97_Init_4GRAY`) do, so it needs no
-    /// [`Gray4Registers`](crate::traits::Gray4Registers) and no preclear pass.
+    /// [`Gray4Registers`] and no preclear pass.
     ///
     /// Write the Black/White plane (`0x24`) and the Red/Yellow plane (`0x26`) first, with
     /// [`Gray4Polarity::GOOD_DISPLAY_SSD1677`](crate::graphics::buffer::Gray4Polarity::GOOD_DISPLAY_SSD1677),
