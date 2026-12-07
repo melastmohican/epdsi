@@ -429,6 +429,20 @@ impl Gray4Polarity {
         plane_b_ink_is_set_bit: false,
     };
 
+    /// Good Display's and Waveshare's SSD1677 OTP 4-gray convention (`GDEM0397T81P`): neither
+    /// plane inverted. Black sets both RAM bits, white clears both, [`Gray4Color::Light`] sets only
+    /// the `0x24` bit and [`Gray4Color::Dark`] only the `0x26` bit. Derived from
+    /// `EPD_WhiteScreen_ALL_4G` in the Good Display demo, whose source codes are black `00`,
+    /// dark `01`, light `10`, white `11`, and which writes the complement of "code is `11` or
+    /// `01`" to `0x24` and of "code is `11` or `10`" to `0x26`. Waveshare's
+    /// `EPD_3IN97_Display_4Gray` writes the same bits. Use it with
+    /// [`Ssd1677RefreshMode::Gray4Otp`](crate::controllers::Ssd1677RefreshMode::Gray4Otp). Benched
+    /// on a `GDEM0397T81P` on 6 Dec 2026: black, dark, light, white render in that order.
+    pub const GOOD_DISPLAY_SSD1677: Self = Self {
+        plane_a_ink_is_set_bit: true,
+        plane_b_ink_is_set_bit: true,
+    };
+
     /// The background (`Gray4Color::White`) fill byte for the Black/White plane under this
     /// polarity.
     pub const fn plane_a_background_byte(&self) -> u8 {

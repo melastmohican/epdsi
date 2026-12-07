@@ -42,6 +42,7 @@ A `no_std`, [`embedded-hal`](https://github.com/rust-embedded/embedded-hal) 1.0 
 | **UC8175** (`Uc8175Controller`) | `GDEW0102I4FC` | 80 × 128 | Monochrome | 1.02" Monochrome [Good Display GDEW0102I4FC](https://www.good-display.com/), Active-Low BUSY, OTP waveform, full refresh only. Needs the `DESPI-C102` adapter (30-pin FPC). Register sequence from Good Display's own demo. Bench verified (blocking) on an XIAO ESP32-C3 wired by hand to the adapter, 2 Nov 2026. |
 | **UC8179** (`Uc8179Controller`) | `HINK_T075A04` (aliases `GDEY075T7`, `GxEPD2_750_GDEY075T7`) | 800 × 480 | Monochrome, Gray4 | 7.5" Monochrome, a SeekInk `HINK-T075A04-A0` module (Seeed SKU 104990861) used through the Good Display [GDEY075T7](https://www.good-display.com/product/396.html) alias. Active-Low BUSY. `Full` about 3.8 s, `Fast`, windowed `Partial` about 850 ms whatever the window, and `Gray4` on the built-in waveform (no LUT). The chip's polarity differs between modes and the controller hides it. Bench verified on a Pico 2 (blocking and async), a XIAO ESP32-C3 and an Adafruit Feather RP2040 ThinkInk. Only the HINK unit has been tested. |
 | **SSD1677** (`Ssd1677Controller`) | `GDEQ0426T82` (`GxEPD2_426_GDEQ0426T82`) | 800 × 480 | Monochrome | 4.26" Monochrome (Seeed Studio 6398, SE8350/SSD1677), Full/FastFull/Partial refresh. Also supports [4-level grayscale](#4-level-grayscale-gray4-on-gdeq0426t82) via `GRAY4`/`Ssd1677RefreshMode::Gray4Preclear`+`Gray4` (Adafruit_EPD-sourced, not Seeed/Good Display), hardware-verified on all four boards this crate targets: RP2350 blocking and async, ESP32-C3, and RP2040 |
+| | `GDEM0397T81P` | 800 × 480 | Monochrome, Gray4 | 3.97" Monochrome [Good Display GDEM0397T81P](https://www.good-display.com/), the panel on Waveshare's ESP32-S3-ePaper-3.97 board. Build it with `Ssd1677Controller::for_panel::<GDEM0397T81P>()` (Waveshare's Y direction via `GATE_SCAN_REVERSED`, its own fast temperature). Full about 2.1 s, FastFull about 1.7 s, Partial about 0.4 s on the GxEPD2 flow (`PARTIAL_KEEPS_POWER`: one power-up, `0xFC`, no reset); run `init()` before a full refresh that follows partials. Single-pass [Gray4](#4-level-grayscale-gray4-on-gdem0397t81p) through `Gray4Otp`. Hardware-verified on 6 Dec 2026 on the Waveshare board; slow ink fade over many partials shows with every driver |
 | **ED2208** (`Ed2208Controller`) | `GDEP073E01` (`GxEPD2_730c_GDEP073E01`) | 800 × 480 | Spectra 6 (4bpp) | 7.3" six-colour E Ink Spectra 6 / `GDEP073E01(E6)`: black, white, red, yellow, blue, green. `SevenColor::Orange` is ACeP-7 only and **not** renderable here (Seeed reTerminal E1002) |
 | **Pervasive Displays** (`PervasiveBwController`) | `E2266KS0C1` (`EPD_266_KS_0C`), `E2290KS0F1` (`EPD_290_KS_0F`) | 152 × 296, 168 × 384 | Monochrome | Pervasive Displays 2.66" (Driver C) & 2.90" (Driver F) Panels |
 | **Pervasive Displays BWRY** (`PervasiveBwryController`) | `E2154QS0F1` (`EPD_154_QS_0F`), `E2417QS0A3` (`EPD_417_QS_0A`) | 152 × 152, 400 × 300 | Quad-Color (Spectra-4) | Pervasive Displays 1.54" (Driver F) & 4.2" (Driver A), OTP-sourced registers read via a bit-banged 3-wire handshake (`epdsi::bus3::Spi3Bus`), Active-Low BUSY |
@@ -542,6 +543,35 @@ epd.refresh(&mut delay).unwrap();
 ```
 
 [`GDEQ0426T82`]: https://docs.rs/epdsi/latest/epdsi/panels/struct.GDEQ0426T82.html
+
+#### 4-level grayscale (Gray4) on `GDEM0397T81P`
+
+Unlike `GDEQ0426T82`, this panel needs no custom LUT and no preclear pass. Good Display's and
+Waveshare's own demos both run 4 gray on the controller's built-in waveform: temperature register
+`0x1A = 0x5A`, trigger `0xD7`, two RAM planes. `Ssd1677RefreshMode::Gray4Otp` sends exactly that, and
+`Gray4Polarity::GOOD_DISPLAY_SSD1677` is the plane encoding both demos share (neither plane
+inverted). Hardware-verified rendering four distinct gray levels in the right order on the Waveshare
+ESP32-S3-ePaper-3.97.
+
+```rust,ignore
+use epdsi::prelude::*;
+
+let controller = Ssd1677Controller::for_panel::<GDEM0397T81P>()
+    .with_refresh_mode(Ssd1677RefreshMode::Gray4Otp);
+let mut epd = EpdBuilder::<_, GDEM0397T81P>::new(controller).build(epd_bus);
+epd.init(&mut delay)?;
+
+render_paged_gray4(
+    &mut epd,
+    &mut delay,
+    (&mut plane_a_page, &mut plane_b_page),
+    Gray4Polarity::GOOD_DISPLAY_SSD1677,
+    page_height,
+    |page| {
+        // draw with Gray4Color::{White, Light, Dark, Black}
+    },
+)?;
+```
 
 ### 12. Usage Example (Jd79660Controller + GDEM0154F51H Panel)
 

@@ -13,8 +13,8 @@
 //! - **Native Resolution**: 800 x 480 pixels. The vendor demo names it 480 x 800 (`EPD_WIDTH` is
 //!   the gate count there); it is the same raster, with 800 sources and 480 gates.
 //! - **Busy Polarity**: Active-**HIGH** (busy while HIGH), per the vendor demo's `Epaper_READBUSY`.
-//! - **Refresh**: `0xF7` full, `0xD7` with temperature register `0x1A = 0x6A` for fast (vendor
-//!   comment: about 1.5 s), `0xFF` partial.
+//! - **Refresh**: `0xF7` full (about 2.1 s measured), `0xD7` with temperature register `0x1A = 0x6A`
+//!   for fast (about 1.7 s measured), `0xFF` partial in the demo and `0xFC` here (about 0.4 s), see below.
 //! - **Reference sources**: Good Display `A8266-GDEM0397T81P-FP4G-20241127` demo and the
 //!   `GDEM0397T81P` specification sheet (rev 1.0, 28 Nov 2024), plus Waveshare's `EPD_3in97`
 //!   driver as a second source.
@@ -34,8 +34,13 @@
 //!   full refresh that follows partials. Slow fading of the ink over many partial steps remains
 //!   and shows with every Arduino driver too.
 //! - **Display update control 1**: epdsi writes `0x21` before every trigger, which neither demo does.
-//! - **Not wired yet**: Gray4. Waveshare ships a 4-gray init for this panel, but nothing here has
-//!   been benched against it.
+//! - **Gray4**: both vendor demos run 4 gray on the controller's built-in waveform (`0x1A = 0x5A`,
+//!   `0xD7`, no custom LUT), so this panel needs no `GRAY4` register bundle. Set
+//!   [`Ssd1677RefreshMode::Gray4Otp`](crate::controllers::Ssd1677RefreshMode::Gray4Otp), draw with
+//!   [`Gray4Polarity::GOOD_DISPLAY_SSD1677`](crate::graphics::buffer::Gray4Polarity::GOOD_DISPLAY_SSD1677)
+//!   and drive it with [`render_paged_gray4`](crate::graphics::paged::render_paged_gray4). Benched
+//!   on the Waveshare board on 6 Dec 2026: black, dark, light and white come out as four distinct
+//!   tones in that order.
 
 use crate::traits::{ColorMode, EpdPanel};
 

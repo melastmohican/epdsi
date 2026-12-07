@@ -1119,3 +1119,52 @@ epd_test!(
     test_ssd1677_gdem0397t81p_partial_powers_up_once_and_never_resets,
     ssd1677_gdem0397t81p_partial_powers_up_once_and_never_resets_body
 );
+
+#[maybe_async_cfg::maybe(
+    sync(feature = "blocking", keep_self),
+    async(not(feature = "blocking"), keep_self)
+)]
+async fn ssd1677_gray4_otp_trigger_is_single_pass_with_temperature_5a_body() {
+    let bus_backend = RecordingSpiBus::new();
+    let dc = TestDc(&bus_backend);
+    let mut bus = SpiBusWrapper::new(&bus_backend, dc, DummyPin, DummyPin);
+    let mut delay = DummyDelay;
+
+    // Both vendor demos: 0x1A = 0x5A, 0x22 = 0xD7, and no 0x21 bypass of the Red/Yellow plane.
+    let mut controller = Ssd1677Controller::for_panel::<GDEM0397T81P>()
+        .with_refresh_mode(Ssd1677RefreshMode::Gray4Otp);
+    controller
+        .trigger_refresh(&mut bus, &mut delay)
+        .await
+        .unwrap();
+    assert_eq!(
+        bus_backend.records.borrow().clone(),
+        vec![
+            SpiRecord::Command(0x21),
+            SpiRecord::Data(vec![0x00, 0x00]),
+            SpiRecord::Command(0x1A),
+            SpiRecord::Data(vec![0x5A]),
+            SpiRecord::Command(0x22),
+            SpiRecord::Data(vec![0xD7]),
+            SpiRecord::Command(0x20),
+        ]
+    );
+}
+epd_test!(
+    test_ssd1677_gray4_otp_trigger_is_single_pass_with_temperature_5a,
+    ssd1677_gray4_otp_trigger_is_single_pass_with_temperature_5a_body
+);
+
+#[test]
+fn test_gray4_polarity_good_display_ssd1677_is_not_inverted() {
+    use epdsi::graphics::buffer::Gray4Polarity;
+    // White clears both RAM planes, as in both vendor demos.
+    assert_eq!(
+        Gray4Polarity::GOOD_DISPLAY_SSD1677.plane_a_background_byte(),
+        0x00
+    );
+    assert_eq!(
+        Gray4Polarity::GOOD_DISPLAY_SSD1677.plane_b_background_byte(),
+        0x00
+    );
+}

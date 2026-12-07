@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `GDEM0397T81P` panel (3.97" 800 x 480 Monochrome, Good Display, SSD1677) on `Ssd1677Controller`, the panel on Waveshare's ESP32-S3-ePaper-3.97 board. Init, refresh bytes and the 4-gray sequence follow Good Display's `A8266-GDEM0397T81P-FP4G-20241127` demo and Waveshare's `EPD_3in97` driver. Bench verified on 6 Dec 2026 on that board with the async API: full refresh 2.1 s, `FastFull` 1.7 s, partial 0.4 s.
+- Three panel consts: `EpdPanel::FAST_TEMP` (the temperature value a `FastFull` refresh writes, `None` keeps `0x5A`), `EpdPanel::GATE_SCAN_REVERSED` (Y-decrement entry mode, `true` by default, `false` for the Good Display demo's Y-increment) and `EpdPanel::PARTIAL_KEEPS_POWER` (see below). `Ssd1677Controller::for_panel` reads all three; `Ssd1677Controller::new` leaves them at the `GDEQ0426T82` defaults, which render this panel mirrored. The matching builders are `with_fast_temp`, `with_gates_reversed` and `with_partial_keeps_power`. `GDEM0397T81P` sets `GATE_SCAN_REVERSED = true` (Waveshare's direction, benched) and `FAST_TEMP = Some(0x6A)`.
+- `PARTIAL_KEEPS_POWER`: when `true`, an `Ssd1677RefreshMode::Partial` step powers the analog block up once (`0x22 = 0xE0`) and triggers with `0xFC` and no hard reset, GxEPD2's flow. The Good Display demo flow (reset, then `0xFF`) made every drawn stroke blink on the Waveshare board, and this one did not. `GDEM0397T81P` sets it; every other panel keeps the demo flow. A full refresh after partial steps in the new flow needs `init()` first, as GxEPD2 and Waveshare's demo do: benched without it, the old picture stayed on the panel.
+- `Ssd1677RefreshMode::Gray4Otp` and `Gray4Polarity::GOOD_DISPLAY_SSD1677`: single-pass 4-level grayscale on the controller's built-in gray waveform (`0x1A = 0x5A`, `0x21 = [0x00, 0x00]`, `0xD7`), with no custom LUT and no preclear pass, as both vendor demos do. Drive it with `render_paged_gray4`. Bench verified on 6 Dec 2026: black, dark, light and white render as four distinct tones in that order. Three byte-exact tests added, in blocking and async.
+- Slow ink fade over many partial updates on this board is the panel or board, not epdsi: GxEPD2, Adafruit_EPD and the Good Display driver show the same fade.
+
 ## [0.10.6] - 2026-12-05
 
 ### Added
